@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="../static/borderline.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+</head>
+<body>
+<div id="main">
+    <div id="canvas">
+ 
+        <!-- NAVBAR -->
+        <nav class="navbar navbar-expand-lg bg-body-tertiary">
+            <div class="container-fluid">
+                <a class="navbar-brand" href="#">Welcome to the Trek</a>
+                <form class="d-flex" role="search" action="/admin_dash_tnt" method="GET">
+                    <input class="form-control me-2" type="text" name="search"
+                           value="{{ search_query or '' }}" placeholder="Search" aria-label="Search"/>
+                    <button class="btn btn-outline-success" type="submit">Search</button>
+                </form>
+                <a class="nav-link" href="/admin_start_trek">
+                    <button type="button" class="btn btn-primary">Start Trek</button>
+                </a>
+                <a class="nav-link" href="/create_trek">
+                    <button type="button" class="btn btn-primary">Create Trek</button>
+                </a>
+                <a href="/">
+                    <button type="button" class="btn btn-primary">Log out</button>
+                </a>
+                
+            </div>
+        </nav>
+
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} container mt-2">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+ 
+        <div class="page-container">
+ 
+            <!-- STAT BUTTONS -->
+            <div class="container mt-4" id="user_at">
+                <a href="/admin_dash_tnt">
+                    <button type="button" class="btn btn-outline-secondary">
+                        Total number of Treks — <strong>{{ total_treks }}</strong>
+                    </button>
+                </a>
+                <a href="/admin_dash_uas">
+                    <button type="button" class="btn btn-outline-secondary">
+                        Total number of Users — <strong>{{ total_u }}</strong> & Staff — <strong>{{ total_s }}</strong>
+                    </button>
+                </a>
+                <a href="/admin_dash_bookedt">
+                    <button type="button" class="btn btn-outline-secondary">
+                        Total number of Booked Treks — <strong>{{ total_bookings }}</strong>
+                    </button>
+                </a>
+            </div><br>
+ 
+            <!-- STAFF AVAILABILITY TABLE — outside trek loop, shown once -->
+            <div class="container mt-2 mb-4">
+                <h5 class="mb-3">Staff Availability</h5>
+                <table class="table table-bordered table-sm">
+                    <thead>
+                        <tr>
+                            <th>Slot</th>
+                            <th>Available Staff</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for slot_name in ['Slot 1', 'Slot 2', 'Slot 3'] %}
+                        <tr>
+                            <td><strong>{{ slot_name }}</strong></td>
+                            <td>
+                                {% if slot_availability[slot_name] %}
+                                    {% for stf in slot_availability[slot_name] %}
+                                        {{ stf.username }},
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="text-muted small">No staff available yet</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+ 
+            <!-- TREK CARDS -->
+            {% for trek in all_trek %}
+            {% if trek.is_visible != False %}
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ trek.trek_id | highlight(search_query) }}</strong>
+                        &mdash; {{ trek.Trek_name | highlight(search_query) }}
+                        
+                            ({{ trek.location | highlight(search_query) }},
+                             {{ trek.difficulty | highlight(search_query) }},
+                             {{ trek.duration | highlight(search_query) }})
+                        
+                        {% if trek.extra_activities %}
+                        
+                            {{ trek.extra_activities | highlight(search_query) }},
+                            {{ trek.details.details | highlight(search_query) }}
+                        
+                        {% endif %}
+                    </div>
+                    <a href="/update_trek/{{ trek.trek_id }}">
+                        <button type="button" class="btn btn-primary">Update</button>
+                    </a>
+                    <form action="/remove/trek/{{ trek.trek_id }}" method="POST" style="display:inline;">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Remove Trek</button>
+                    </form>
+                </div>
+ 
+                <div class="card-body">
+ 
+                    <!-- Existing slots table -->
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Slot</th>
+                                <th>Start Date</th>
+                                <th>End Date</th>
+                                <th>Assigned Staff</th>
+                                <th>Status</th>
+                                <th>Max Participants Allowed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% set visible_slots = trek.slots | selectattr('is_visible') | list %}
+                            {% for slot in visible_slots %}
+                            <tr>
+                                <td>{{ slot.slot_name | highlight(search_query) }}</td>
+                                <td>{{ slot.start_date.strftime('%Y-%m-%d') if slot.start_date else '-' }}</td>
+                                <td>{{ slot.end_date.strftime('%Y-%m-%d') if slot.end_date else '-' }}</td>
+                                <td>
+                                    {% if slot.assigned_staff %}
+                                        {% for staff_id in slot.assigned_staff.split(',') %}
+                                            {% set stf = all_staff | selectattr('id','equalto',staff_id.strip()) | first %}
+                                            {{ stf.username if stf else staff_id }}
+                                        {% endfor %}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>{{ slot.status or '-' }}</td>
+                                <td>{{ slot.max_participants if slot.max_participants else 30 }}</td>
+                                <td>
+                                    <form action="/remove_trek_slot/{{ slot.slot_id }}" method="POST" style="display:inline;">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                    </form>
+                                </td>
+
+                            </tr>
+                            {% endfor %}
+                            
+                            {% if visible_slots | length == 0 %}
+                            <tr><td colspan="6" class="text-muted">No slots scheduled yet.</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+ 
+                    <!-- ADD NEW SLOT FORM -->
+                    <form id="form-update-{{ trek.trek_id }}"
+                          action="/update_trek_info/{{ trek.trek_id }}"
+                          method="POST"
+                          class="row gy-2 gx-3 align-items-end">
+ 
+                        <div class="col-auto">
+                            <label class="form-label small mb-0">Slot</label>
+                            <select class="form-select form-select-sm" name="availability">
+                                <option value="Slot 1">Slot 1: March - Mid April</option>
+                                <option value="Slot 2">Slot 2: Mid April - May End</option>
+                                <option value="Slot 3">Slot 3: Mid September - October End</option>
+                            </select>
+                        </div>
+ 
+                        <div class="col-auto">
+                            <label class="form-label small mb-0">Start Date</label>
+                            <input type="date" class="form-control form-control-sm slot-start-date"
+                                   name="start_date" data-trek="{{ trek.trek_id }}">
+                        </div>
+ 
+                        <div class="col-auto">
+                            <label class="form-label small mb-0">End Date</label>
+                            <input type="date" class="form-control form-control-sm slot-end-date"
+                                   name="end_date" data-trek="{{ trek.trek_id }}">
+                        </div>
+ 
+                        <!-- STAFF DROPDOWN — only available staff grouped by slot -->
+                         <div class="col-auto">
+                            <label class="form-label small mb-0">Assign Staff</label>
+                            <select class="form-select form-select-sm"
+                                    name="assigned_staff"
+                                    id="staff-select-{{ trek.trek_id }}"
+                                    style="min-width:160px;"
+                                    multiple>
+                                <option value="">-- Select Staff --</option>
+                                {% for slot_name in ['Slot 1', 'Slot 2', 'Slot 3'] %}
+                                    {% if slot_availability[slot_name] %}
+                                        {% for stf in slot_availability[slot_name] %}
+                                            <option value="{{ stf.id }}"
+                                                    data-slot="{{ slot_name }}">
+                                                {{ stf.username }} — {{ slot_name }}
+                                            </option>
+                                        {% endfor %}
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                            <div class="col-auto">
+                                <label class="form-label small mb-0">Max Participants</label>
+                                <input type="number"
+                                    class="form-control form-control-sm"
+                                    name="max_participants"
+                                    min="1"
+                                    max="100"
+                                    value="20"
+                                    required>
+                            </div>
+ 
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-outline-success btn-sm">Add Slot</button>
+                        </div>
+ 
+                    </form>
+                    <!-- end add-slot form -->
+ 
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+ 
+            <a href="/view_completed_treks">
+                <button class="btn btn-sm btn-success" id="buttona">View Completed Treks</button>
+            </a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

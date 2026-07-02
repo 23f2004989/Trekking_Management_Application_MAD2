@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Login Form</title>
+    <link rel="stylesheet" href="../static/borderline.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+
+</head>
+<body>
+    <div id="main">
+        <div id="canvas">
+            <div id="formbody_trek_history">
+                 
+                    
+                        <div class="d-flex justify-content-between align-items-center my-3 pe-3">
+    
+                            <!-- Left side: The Heading -->
+                            <h3 class="m-0 font-weight-bold">Trek History</h3>
+                            
+                            <!-- Right side: Button container with gap/spacing -->
+                            <div class="d-flex align-items-center gap-3">
+                                
+                                <a href="/user_dash?id={{ this_user.id }}" class="nav-link p-0">
+                                    <button type="button" class="btn btn-primary">Go to Dashboard</button>
+                                </a>
+                            </div>
+
+                        </div>
+                    
+                        
+                        
+                    
+                        
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <!-- Exactly 8 column headers -->
+                                        <th scope="col">Trek ID</th>
+                                        <th scope="col">Trek Name</th>
+                                        <th scope="col">Location</th>
+                                        <th scope="col">Duration</th>
+                                        <th scope="col">Start Date</th>
+                                        <th scope="col">End Date</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Details</th>
+                                        <th scope="col">Casuality/injury</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for slot in completed_slots %}
+                                    <tr>
+                                        <th scope="row">{{ slot.trek_id }}</th>
+                                        <td>{{ slot.trek.Trek_name }}</td>      
+                                        <td>{{ slot.trek.location }}</td>
+                                        <td>{{ slot.trek.duration }}</td>
+                                        <td>{{ slot.start_date }}</td>
+                                        <td>{{ slot.end_date }}</td>
+                                        <td>{{ slot.status.strip("'") }}</td>  
+                                        {% for c in det %}
+                                        <td>{{ c.details }}</td>
+                                        {% endfor %}
+                                        <td>{{ com.status if com else '-' }}</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="8" class="text-center text-muted py-5">
+                                            <p class="mb-0">No completed trek history found.</p>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+
+                            </table>  
+            </div>            
+        </div>
+    </div>
+</body>
+</html>

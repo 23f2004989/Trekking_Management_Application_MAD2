@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Staff Dashboard</title>
+    <link rel="stylesheet" href="../static/borderline.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+</head>
+<body>
+    <div id="main">
+        <div id="canvas">
+            <nav class="navbar navbar-expand-lg bg-body-tertiary">
+                <div class="container-fluid">
+                    <a class="navbar-brand" href="#">Welcome Expedition Leader!</a>
+                </div>
+                <a class="nav-link" href="/">
+                    <button type="button" class="btn btn-primary">Log out</button>
+                </a> &nbsp;
+                <a class="nav-link" href="/update/{{ this_stf.id }}">
+                    <button type="button" class="btn btn-primary">Profile</button>
+                </a> &nbsp;
+                <div class="ms-auto align-items-center gap-3">Contact via email: helpdesk@trekkers.com</div>
+            </nav>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} container mt-2">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+                            
+            <div class="mt-4 px-4">
+                <h5 class="mb-3">My Slot Availability</h5>
+                <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+
+                    <!-- Slot 1 -->
+                    <form action="/set_availability/{{ this_stf.id }}/Slot 1/{{ 'false' if my_availability.get('Slot 1') else 'true' }}" method="POST">
+                        <button type="submit" class="slot-btn {{ 'active' if my_availability.get('Slot 1') else '' }}">
+                            Slot 1: March - Mid April
+                        </button>
+                    </form>
+
+                    <!-- Slot 2 -->
+                    <form action="/set_availability/{{ this_stf.id }}/Slot 2/{{ 'false' if my_availability.get('Slot 2') else 'true' }}" method="POST">
+                        <button type="submit" class="slot-btn {{ 'active' if my_availability.get('Slot 2') else '' }}">
+                            Slot 2: Mid April - May End
+                        </button>
+                    </form>
+
+                    <!-- Slot 3 -->
+                    <form action="/set_availability/{{ this_stf.id }}/Slot 3/{{ 'false' if my_availability.get('Slot 3') else 'true' }}" method="POST">
+                        <button type="submit" class="slot-btn {{ 'active' if my_availability.get('Slot 3') else '' }}">
+                            Slot 3: Mid September - October End
+                        </button>
+                    </form>
+
+                </div>
+            </div>
+            &nbsp;
+
+            <div class="page-container">
+
+               
+                <div class="table_of_treks_staff">
+                    <h5>Ongoing Treks</h5>
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Trek Id</th>
+                                <th>Trek Name</th>
+                                <th>Number of Participants</th>
+                                <th>Slots</th>
+                                <th>Start-Date</th>
+                                <th>End-Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in ongoing_treks %}
+                            <tr>
+                                <th scope="row">{{ item.trek.trek_id }}</th>
+                                <td><a href="/trek_participants/{{ item.trek.trek_id }}?slot={{ item.slot_name }}">{{ item.trek.Trek_name }}</a></td>
+                                <td>{{ item.participant_count }}</td>
+                                <td>{{ item.slot_name }}</td>
+                                <td>{{ item.start_date }}</td>
+                                <td>{{ item.end_date }}</td>
+                                <td>
+                                    <form action="/update_trek_status/{{ item.trek.trek_id }}/{{ this_stf.id }}" method="POST">
+                                        <input type="hidden" name="slot_id" value="{{ item.slot_id or '' }}">
+                                        <select name="status_sc" onchange="this.form.submit()">
+                                            <option value="Pending"   {% if item.status == 'Pending'   %}selected{% endif %}>Pending</option>
+                                            <option value="Approved"  {% if item.status == 'Approved'  %}selected{% endif %}>Approved</option>
+                                            <option value="Open"      {% if item.status == 'Open'      %}selected{% endif %}>Open</option>
+                                            <option value="Closed"    {% if item.status == 'Closed'    %}selected{% endif %}>Closed</option>
+                                            <option value="Started"   {% if item.status == 'Started'   %}selected{% endif %}>Started</option>
+                                            <option value="Ongoing"    {% if item.status == 'Ongoing'    %}selected{% endif %}>Ongoing</option>
+                                            <option value="Completed" {% if item.status == 'Completed' %}selected{% endif %}>Completed</option>
+                                        </select>
+                                    </form>
+                                </td>
+                                
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7" class="text-center text-muted">No ongoing treks</td></tr>
+                            {% endfor %}
+                            
+                        </tbody>
+                    </table>
+                </div>
+
+          
+                <div class="table_of_treks_staff">
+                    <h5>Completed Treks</h5>
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Trek Id</th>
+                                <th>Trek Name</th>
+                                <th>Number of Participants</th>
+                                <th>Slots Open</th>
+                                <th>Start-Date</th>
+                                <th>End-Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            
+                            {% for a in completed_slots %}
+                            <tr>
+                                <th scope="row">{{ a.trek.trek_id }}</th>
+                                <td><a href="/trek_participants/{{ a.trek_id }}">{{ a.trek.Trek_name }}</a></td>
+                                <td>{{ a.participant_count }}</td>
+                                <td>{{ a.slot_name }}</td>
+                                <td>{{ a.start_date }}</td>
+                                <td>{{ a.end_date }}</td>
+                                <td>Completed</td>
+
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7" class="text-center text-muted">No completed treks</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                
+
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Login Form</title>
+    <link rel="stylesheet" href="../static/borderline.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <div id="main">
+        <div id="canvas">
+            <nav class="navbar navbar-expand-lg bg-body-tertiary">
+                <div class="container-fluid">
+                    <a class="navbar-brand" href="#">Welcome to the Trek</a>
+                    <form class="d-flex" role="search" action="/user_dash" method="GET">
+                        <input type="hidden" name="id" value="{{ this_user.id }}">
+                        <input class="form-control me-2" type="text" name="search" placeholder="Search" value="{{ search_query }}"/>
+                        <button class="btn btn-outline-success" type="submit">Search</button>
+                    </form>
+                    <a href="/"><button type="button" class="btn btn-primary">Log out</button></a>
+                    <a href="/update_user?id={{ this_user.id }}">
+                        <button type="button" class="btn btn-primary">Profile</button>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="page-container">
+                <div class="container mt-4" id="user_at">
+                    <a href="/user_dash?id={{ this_user.id }}"><button type="button" class="btn btn-outline-secondary">Available Treks</button></a>
+                    <a href="/user_book?id={{ this_user.id }}"><button type="button" class="btn btn-outline-secondary">Booked Treks</button></a>
+                    <a href="/user_approved_treks/{{ this_user.id }}"><button type="button" class="btn btn-outline-secondary">Approved Treks</button></a>
+                </div>
+
+                <div class="table_of_treks">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Trek Id</th>
+                                <th scope="col">Trek Name</th>
+                                <th scope="col">Trekking History</th>
+                                <th scope="col">Difficulty</th>
+                                <th scope="col">Booking Date</th>
+                                <th scope="col">Location</th>
+                                <th scope="col">Start Date</th>
+                                <th scope="col">End Date</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Book</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ts in all_slots %}
+                            <tr>
+                                <th scope="row">{{ ts.trek_id }}</th>
+                                <td><a href="/detail_trek/{{ ts.trek_id }}">{{ ts.trek.Trek_name }}</a></td>
+                                <td>
+                                    <a href="/view_user_his/{{ ts.trek_id }}?uid={{ this_user.id }}" 
+                                    class="btn btn-sm btn-success">View History</a>
+                                </td>
+                                <td>{{ ts.trek.difficulty }}</td>  
+                                <td>
+                                    <input type="date" class="form-control form-control-sm"
+                                        name="booking_date" form="form-book-{{ ts.slot_id }}" required/>
+                                </td>
+                                <td>{{ ts.trek.location }}</td>     
+                                <td>{{ ts.start_date }}</td>
+                                <td>{{ ts.end_date }}</td>
+                                <td>{{ ts.status }}</td>
+                                <td>
+                                    <form id="form-book-{{ ts.slot_id }}" action="/book_trek_action" method="POST">
+                                        <input type="hidden" name="trek_id" value="{{ ts.trek_id }}">
+                                        <input type="hidden" name="user_id" value="{{ this_user.id }}">
+                                        <input type="hidden" name="slot" value="{{ ts.slot_name }}">
+                                        <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">Book Now</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="10" class="text-center text-muted py-4">No treks available for booking.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
