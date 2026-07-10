@@ -1,6 +1,7 @@
 import os
 from flask import Flask #fruit basket container
 from application.database import db #s3
+from flask import current_app
 app = None #Clearing off an empty spot on your shop counter and saying, "This is where my main display basket will go."
 
 def create_app(): 
@@ -13,7 +14,7 @@ def create_app():
     return app
 
 app = create_app() #You execute the function. The code runs, creates your server, and stores it in the global app variable, ready to serve customers!
-from application.controllers import * 
+import application.controllers  
 
 from flask_migrate import Migrate
 migrate=Migrate(app,db)
