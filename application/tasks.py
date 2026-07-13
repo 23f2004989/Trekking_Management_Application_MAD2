@@ -1,4 +1,4 @@
-from app import celery, mail, db
+from application.extensions import celery, mail
 import os
 import csv
 import uuid

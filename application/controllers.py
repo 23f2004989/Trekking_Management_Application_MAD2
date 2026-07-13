@@ -4,9 +4,41 @@ from urllib.parse import unquote
 from markupsafe import Markup, escape
 from datetime import datetime, date
 from sqlalchemy import or_, cast, String
-from flask import render_template, redirect, request, make_response, flash, session
+from flask import render_template, redirect, request, make_response, flash, session, abort, jsonify, send_from_directory
+from flask_login import LoginManager, login_user, login_required, current_user
+from functools import wraps
 from flask import current_app as app
 from .models import *
+from application.reminder import get_cached, set_cached, invalidate_cached
+from application.tasks import export_booking_hist_csv, EXPORT_FOLDER
+
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = "login"
+
+@login_manager.user_loader
+def load_user(user_id):
+    return UnifiedUser.query.get(int(user_id))
+
+def role_required(*roles):
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            if not current_user.is_authenticated:
+                return redirect("/login")
+
+            if current_user.role not in roles:
+                # Send them to their own dashboard instead of a blank 403
+                if current_user.role == "admin":
+                    return redirect("/admin_dash_tnt")
+                elif current_user.role == "staff":
+                    return redirect(f"/staff_dash/{current_user.id}")
+                else:
+                    return redirect(f"/user_dash?id={current_user.id}")
+
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator
 
 def get_free_staff(start_date, end_date):
     all_staff = Staff.query.filter_by(is_visible=True).all()
@@ -51,6 +83,49 @@ def apply_search(query, search_query,*columns):
     like = f"%{search_query}%"
     return query.filter(or_(*[col.ilike(like) for col in columns]))
 
+@app.route('/treks')
+def list_treks():
+    cache_key = 'treks:all'
+    cached = get_cached(cache_key)
+    if cached:
+        return jsonify(cached)
+
+    treks = Trek.query.filter_by(is_visible=True).all()
+    data = [{
+        'trek_id':t.trek_id,
+        'Trek_name':t.Trek_name,
+        'location':t.location,
+        'status':t.status,
+    } for t in treks]
+
+    set_cached(cache_key, data, ttl_seconds=300)
+    return jsonify(data)
+
+@app.route('/export_bookings', methods=['POST'])
+@login_required
+def export_bookings():
+    task = export_booking_hist_csv.delay(current_user.id)
+    return  jsonify({'task_id': task.id}), 202
+
+@app.route('/export_status/<task_id>')
+@login_required
+def export_status(task_id):
+    task = export_booking_hist_csv.AsyncResult(task_id)
+
+    if task.state == 'PENDING':
+        return jsonify({'state':'PENDING'})
+    elif task.state == 'SUCCESS':
+        return jsonify({'state':'SUCCESS', 'filename': task.result['filename']})
+    elif task.state == 'FAILURE':
+        return jsonify({'state':'FAILURE', 'error': str(task.info)})
+    else:
+        return jsonify({'state': task.state})
+
+@app.route('/download_export/<filename>')
+@login_required
+def download_export(filename):
+    return send_from_directory(EXPORT_FOLDER, filename, as_attachment=True)
+
 @app.route('/')
 def home():
     return render_template("home.html")
@@ -76,61 +151,71 @@ def highlight(text, search_query):
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form['username']
+        email = request.form.get('email')
         password = request.form.get('pwd')
-        this_user = User.query.filter_by(username=username).first() 
-        this_staff = Staff.query.filter_by(username=username).first()       
-        if this_user:
-            if this_user.status == "Active" and this_user.password == password:
-                return redirect(f'/user_dash?id={this_user.id}')
-            elif this_user.email == "admin@trek.com":
-                if this_user.password == password:
-                    return redirect('/admin_dash_tnt')
-            else:
+        User_Staff = UnifiedUser.query.filter_by(email=email).first()
+        
+        if User_Staff and User_Staff.check_password(password):
+            if User_Staff.role == "staff" and User_Staff.status != "Active":
                 return render_template('login_p.html')
-        elif this_staff:
-            if this_staff.bstatus == "Approved" and this_staff.password == password:
-                return redirect(f"/staff_dash/{this_staff.id}")
+            login_user(User_Staff)
+            if User_Staff.role == "admin":
+                return redirect("/admin_dash_tnt")
+            elif User_Staff.role == "staff":
+                return redirect(f"/staff_dash/{User_Staff.id}")
             else:
-                return render_template('login_p.html') 
+                return redirect(f"/user_dash?id={User_Staff.id}")
         else:
-            return render_template('not_exist.html')
-    return render_template('login.html')   
+            return render_template('login_p.html')
+        
+    return render_template('login.html')
 
-@app.route("/register", methods=["GET","POST"])
+
+@app.route("/register_admin", methods=["GET","POST"])
 def register_newstaff():
     if request.method == "POST":
-        sname = request.form.get("staffname")
+        sname = request.form.get("username")
         email = request.form.get("email")
-        phone = request.form.get("pno")
+        phone = request.form.get("phone")
         password = request.form.get("pwd")
-        
-        role = request.form.get("role")
-        if role == "trekker":
-            user_name = User.query.filter_by(username=sname).first()
-            user_email = User.query.filter_by(email=email).first()
-            if user_name or user_email:
-                return render_template("already_exist.html")
-            else:
-                new_user = User(username=sname, email=email, password=password, phone=phone)
-                db.session.add(new_user)
-                db.session.commit()
-                return redirect("/login")
+        sf_name = Staff.query.filter_by(username=sname).first()
+        s_email = Staff.query.filter_by(email=email).first()
+        if sf_name or s_email:
+            return render_template("already_exist.html")
         else:
-            sf_name = Staff.query.filter_by(username=sname).first()
-            s_email = Staff.query.filter_by(email=email).first()
-            if sf_name or s_email:
-                return render_template("already_exist.html")
-            else:
-                new_staff = Staff(username=sname, email=email, phone=phone,
-                                  password=password, assigned_treks="", status="pending")
-                db.session.add(new_staff)
-                db.session.commit()
-                return redirect("/login")
+            new_staff = Staff(username=sname, email=email, phone=phone,
+                            assigned_treks="", status="Active", is_visible=True)
+            new_staff.set_password(password)
+            db.session.add(new_staff)
+            db.session.commit()
+            return redirect("/admin_dash_uas")
         
+    return render_template("admin_register_staff.html")
+
+@app.route("/register", methods=["GET","POST"])
+def register():
+    if request.method == "POST":
+        sname = request.form.get("username")
+        email = request.form.get("email")
+        password = request.form.get("pwd")
+        phone = int(request.form.get("pno")) if request.form.get("pno") else None    
+
+        user_name = User.query.filter_by(username=sname).first()
+        user_email = User.query.filter_by(email=email).first()
+        if user_name or user_email:
+            return render_template("already_exist.html")
+        else:
+            new_user = User(username=sname, email=email, phone=phone, status="Active", is_visible=True)
+            new_user.set_password(password)
+            db.session.add(new_user)
+            db.session.commit()
+            return redirect("/login")
+
     return render_template("register.html")
 
 @app.route("/admin_dash_tnt")
+@login_required
+@role_required("admin")
 def admin():
     db.session.expire_all()
     search_query=request.args.get('search','').strip()
@@ -138,8 +223,10 @@ def admin():
     treks = Trek.query.filter_by(is_visible=True).all()
     all_staff = Staff.query.filter_by(is_visible=True).all()
 
+    staff_lookup = {str(s.id): s.username for s in Staff.query.all()}
+
     total_treks = Trek.query.filter_by(is_visible=True).count()
-    total_u = User.query.filter_by(type="User").count()
+    total_u = User.query.filter_by(role="user").count()
     total_s = Staff.query.filter_by(is_visible=True).count()
     total_bookings = Booking.query.filter_by(is_visible=True).count()
     slot_availability = {}
@@ -153,9 +240,11 @@ def admin():
         ).all()
         slot_availability[slot_name] = available_staff
         
-    return render_template('admin_dash_tnt.html',treks=treks,all_trek=all_trek,all_staff=all_staff,total_treks=total_treks,total_u=total_u,total_s=total_s,total_bookings=total_bookings,search_query=search_query,slot_availability=slot_availability)
+    return render_template('admin_dash_tnt.html',treks=treks,all_trek=all_trek,all_staff=all_staff,staff_lookup=staff_lookup,total_treks=total_treks,total_u=total_u,total_s=total_s,total_bookings=total_bookings,search_query=search_query,slot_availability=slot_availability)
 
 @app.route("/user_dash")
+@login_required
+@role_required("user")
 def userdash():
     uid = request.args.get("id")
     search_query = request.args.get("search", "").strip()
@@ -179,53 +268,90 @@ def userdash():
 
     # Apply search only if user typed something
     if search_query:
-        query = apply_search(
-            query,
-            search_query,
-            Trek.Trek_name,
-            Trek.location,
-            Trek.difficulty
-        )
+        query = apply_search(query,search_query,Trek.Trek_name,Trek.location,Trek.difficulty,Trek.duration)
 
     # Get the final results
     all_slots = query.all()
 
-    return render_template(
-        "user_at.html",
-        this_user=this_user,
-        all_slots=all_slots,
-        all_comcan=all_comcan,
-        search_query=search_query
+    return render_template("user_at.html", this_user=this_user, all_slots=all_slots, all_comcan=all_comcan, search_query=search_query)
+
+@app.route("/api/user_dash")
+@login_required
+@role_required("user")
+def api_userdash():
+    uid = request.args.get("id")
+    search_query = request.args.get("search", "").strip()
+
+    this_user = User.query.filter_by(id=uid).first()
+    if not this_user:
+        return jsonify({"error": "User not found"}), 404
+
+    query = (
+        TrekSlot.query
+        .join(Trek, TrekSlot.trek_id == Trek.trek_id)
+        .filter(
+            TrekSlot.status == "Open",
+            TrekSlot.is_visible == True
+        )
     )
 
+    if search_query:
+        query = apply_search(query, search_query, Trek.Trek_name, Trek.location, Trek.difficulty, Trek.duration)
+
+    all_slots = query.all()
+
+    slot_data = [{
+        "trek_id": ts.trek_id,
+        "trek_name": ts.trek.Trek_name,
+        "difficulty": ts.trek.difficulty,
+        "location": ts.trek.location,
+        "duration": ts.trek.duration,
+        "start_date": ts.start_date.strftime('%Y-%m-%d') if ts.start_date else None,
+        "end_date": ts.end_date.strftime('%Y-%m-%d') if ts.end_date else None,
+        "status": ts.status,
+        "slot_name": ts.slot_name,
+        "slot_id": ts.slot_id
+    } for ts in all_slots]
+
+    return jsonify(slot_data)
 
 @app.route("/admin_dash_uas")
+@login_required
+@role_required("admin")
 def admin_dash_uas():
     db.session.expire_all()
     db.session.commit()
     search_query=request.args.get('search','').strip()
     all_staff = apply_search(Staff.query,search_query,Staff.id,Staff.username,Staff.email,Staff.phone,Staff.assigned_treks,Staff.status)
-    all_users=apply_search(User.query.filter_by(type="User"), search_query, User.id, User.username, User.email, User.phone)
+    all_users=apply_search(User.query.filter_by(role="user"), search_query, User.id, User.username, User.email, User.phone)
     all_treks=Trek.query.all()
     total_treks = Trek.query.filter_by(is_visible=True).count()
-    total_u = User.query.filter_by(type="User").count()
+    total_u = User.query.filter_by(role="user").count()
     total_s = Staff.query.filter_by(is_visible=True).count()
     total_bookings = Booking.query.filter_by(is_visible=True).count()
     return render_template("admin_dash_uas.html",all_users=all_users,all_staff=all_staff,all_treks=all_treks,total_treks=total_treks,total_u=total_u,total_s=total_s,total_bookings=total_bookings,search_query=search_query)
 
+@app.route("/whoami")
+@login_required
+def whoami():
+    return {"id": current_user.id, "role": current_user.role, "type": type(current_user).__name__}
+
 @app.route("/admin_dash_bookedt")
+@login_required
+@role_required("admin")
 def admin_bookedt():
     db.session.expire_all()
     db.session.commit()
     search_query = request.args.get("search","").strip()
     all_bookings = apply_search(Booking.query.filter_by(is_visible=True), search_query, Booking.bid, Booking.user_id, Booking.trek_id, Booking.booking_status, Booking.Payment_status, Booking.booking_date)    
     total_treks = Trek.query.filter_by(is_visible=True).count()
-    total_u = User.query.filter_by(type="User").count()
+    total_u = User.query.filter_by(role="user").count()
     total_s = Staff.query.filter_by(is_visible=True).count()
     total_bookings = Booking.query.filter_by(is_visible=True).count()
     return render_template("admin_dash_bookedt.html",all_bookings=all_bookings,total_treks=total_treks,total_u=total_u,total_s=total_s,total_bookings=total_bookings,search_query=search_query)
 
 @app.route("/user_approved_treks/<string:uid>")
+@login_required
 def approved_treks(uid):
     db.session.expire_all()
 
@@ -240,7 +366,20 @@ def approved_treks(uid):
         
     return render_template("user_approved_treks.html",this_user=this_user,trek_data=trek_data)
 
+@app.route("/payment_page")
+def payment_page():
+    trek_id      = request.args.get("trek_id")
+    user_id      = request.args.get("user_id")
+    slot         = request.args.get("slot")
+    booking_date = request.args.get("booking_date")
 
+    return render_template(
+        "user_payment.html",
+        trek_id=trek_id,
+        user_id=user_id,
+        slot=slot,
+        booking_date=booking_date
+    )
 
 @app.route("/update/<string:p_id>", methods=["GET","POST"])
 def update(p_id):
@@ -261,6 +400,7 @@ def update_trek(t_id):
         return "Trek not found", 404
 
     if request.method == "POST":
+
         trek.Trek_name = request.form.get("name")
         trek.difficulty = request.form.get("dif")
         trek.location = request.form.get("loc")
@@ -272,6 +412,9 @@ def update_trek(t_id):
         else:
             trek.details.details = details_text
         db.session.commit()
+
+        invalidate_cached('treks:all')
+        invalidate_cached(f'trek:{t_id}')
         return redirect("/admin_dash_tnt")
 
     return render_template("admin_update_trek.html", trek=trek)
@@ -296,6 +439,21 @@ def update_user():
                            profile_u=profile_u, 
                            this_user=profile_u)  
 
+@app.route('/update_user_status/<int:user_id>', methods=['POST'])
+@login_required
+@role_required('admin')
+def update_user_status(user_id):
+    user = User.query.get_or_404(user_id)
+
+    new_status = request.form.get('status')
+    if new_status not in ('Active', 'Deactivated'):
+        return redirect('/admin_dash_uas')  # use your actual admin route name
+
+    user.status = new_status
+    db.session.commit()
+
+    return redirect('/admin_dash_uas') 
+
 @app.route("/create_trek", methods=['GET','POST'])
 def create():
     if request.method == "POST":
@@ -317,6 +475,9 @@ def create():
             db.session.add(new_trek)
             db.session.add(new_details)
             db.session.commit()
+
+            invalidate_cached('treks:all')
+            invalidate_cached(f'trek:{trek_id}')
             return redirect("/admin_dash_tnt")
     return render_template("admin_create_trek.html") 
 
@@ -330,11 +491,14 @@ def remove_item(table_type, item_id):
         if item:
             item.is_visible=False
             db.session.commit()
+            if tt == Trek:
+                invalidate_cached('treks:all')
+                invalidate_cached(f'trek:{item_id}')
 
     if tt == Staff:
         return redirect("/admin_dash_uas")
     elif tt == Trek:
-        return redirect("/admin_update_trek")
+        return redirect("/admin_dash_tnt")
     
     return redirect("/admin_dash_uas")
 
@@ -381,7 +545,6 @@ def update_trek_info(trek_id):
             name=staff.username if staff else staff_id
             invalid_staff.append(name)
     if invalid_staff:
-        print(f"BLOCKING: {invalid_staff} not available for {slot_name}")
         flash(f"Cannot assign: {', '.join(invalid_staff)} - not available for {slot_name}", "danger")
         return redirect("/admin_dash_tnt")
 
@@ -399,6 +562,9 @@ def update_trek_info(trek_id):
         db.session.flush()
         sync_trek_summary(trek)
         db.session.commit()
+
+        invalidate_cached('treks:all')
+        invalidate_cached(f'trek:{trek_id}')
     except Exception as e:
         db.session.rollback()
     
@@ -431,7 +597,7 @@ def start_trek_ad():
 def view_completed_treks():
     db.session.expire_all()
     db.session.commit()
-    this_user = User.query.filter_by(type="Admin").first()
+    this_user = UnifiedUser.query.filter_by(role="admin").first()
     all_trek = Trek.query.all()
 
     # Get only completed trek IDs from the Trek table
@@ -477,12 +643,12 @@ def add_comcan_details():
                 trek_id=selected_trek.trek_id,
                 status=final_status_string,
                 C_trek_name=selected_trek.Trek_name,
+                user_id=selected_trek.user_id,  
                 location=selected_trek.location,
                 difficulty=selected_trek.difficulty,
                 duration=selected_trek.duration,
                 available_slots=selected_trek.available_slots,
                 assigned_staff=selected_trek.assigned_staff,
-                user_id=selected_trek.user_id,
                 start_date=ref_start_date,
                 end_date=selected_trek.end_date,
                 extra_activities=selected_trek.extra_activities,
@@ -491,15 +657,16 @@ def add_comcan_details():
 
             db.session.add(new_history_row)
             db.session.commit()
-            print(f"SUCCESS: Created history row for {selected_trek.trek_id} on {ref_start_date}")
-
+            
     except Exception as e:
         db.session.rollback()
-        print(f"CRITICAL COMPOSITE SELECTION EXCEPTION: {str(e)}")
+        
 
     return redirect("/view_completed_treks")
 
 @app.route("/staff_dash/<string:sid>", methods=['GET', 'POST'])
+@login_required
+@role_required("staff")
 def staffdash(sid):
     this_stf = Staff.query.filter_by(id=sid).first()
     if not this_stf:
@@ -562,17 +729,18 @@ def staffdash(sid):
 def update_staff_bstatus(staff_id):
     staff = Staff.query.get(staff_id)
     if staff:
-        staff.bstatus = request.form.get('bstatus')
+        staff.status = request.form.get('bstatus')
         db.session.commit()
+
     return redirect("/admin_dash_uas")
+    
 
 @app.route("/update_trek_status/<trek_id>/<stf_id>", methods=['POST'])
 def update_trek_status(trek_id, stf_id):
     new_status = request.form.get('status_sc')
     
     slot_id = request.form.get('slot_id')
-    print(f"DEBUG >>> slot_id='{slot_id}', trek_id='{trek_id}'")
-
+    
     if slot_id:
         assigned_slot = TrekSlot.query.filter_by(
             slot_id=slot_id, 
@@ -588,21 +756,21 @@ def update_trek_status(trek_id, stf_id):
 
     if assigned_slot:
         assigned_slot.status = new_status
-        # FIX 2: track who last changed it
         assigned_slot.updated_by = stf_id
         sync_trek_summary(assigned_slot.trek)
 
-    # FIX 3: don't blindly update trek.status — 
-    # only update if ALL slots are the same status
     trek = Trek.query.get(trek_id)
     if trek:
         all_slots = TrekSlot.query.filter_by(trek_id=trek_id, is_visible=True).all()
         all_statuses = set(s.status for s in all_slots)
         if len(all_statuses) == 1:
-            # all slots agree — reflect on the trek level
             trek.status = all_statuses.pop()
 
     db.session.commit()
+
+    invalidate_cached('treks:all')
+    invalidate_cached(f'trek:{trek_id}')
+
     if stf_id == 'admin':
         return redirect('/admin_dash_tnt')
     return redirect(f"/staff_dash/{stf_id}")
@@ -632,9 +800,13 @@ def remove_trek_slot(slot_id):
         db.session.flush()
         sync_trek_summary(slot.trek)
         db.session.commit()
+
+        invalidate_cached('treks:all')
+        invalidate_cached(f'trek:{slot.trek_id}')
     return redirect("/admin_dash_tnt")
 
 @app.route("/user_book")
+@login_required
 def userbook():
     uid=request.args.get("id")
     this_user = User.query.filter_by(id=uid).first()
@@ -644,6 +816,48 @@ def userbook():
     this_booking=Booking.query.filter_by(user_id=uid).all()
 
     return render_template("user_book.html", this_user=this_user, this_booking=this_booking)
+
+@app.route("/api/user_book")
+@login_required
+def api_userbook():
+    uid = request.args.get("id")
+    this_user = User.query.filter_by(id=uid).first()
+    if not this_user:
+        return jsonify({"error": "User not found"}), 404
+
+    this_booking = Booking.query.filter_by(user_id=uid).all()
+
+    booking_data = [{
+        "trek_id": b.trek_id,
+        "trek_name": b.trek.Trek_name if b.trek else None,
+        "booking_date": b.booking_date.strftime('%Y-%m-%d') if b.booking_date else None,
+        "booking_status": b.booking_status,
+        "payment_status": b.Payment_status
+    } for b in this_booking]
+
+    return jsonify(booking_data)
+
+@app.route("/user_completed")
+@login_required
+def usercompleted():
+
+    comid = request.args.get("id")
+    this_user = User.query.filter_by(id=comid).first()
+    if not this_user:
+        return "User not found", 404
+
+    completedbookings = (
+        db.session.query(Booking, Trek, TrekSlot)
+        .join(Trek, Booking.trek_id == Trek.trek_id)
+        .join(TrekSlot, (TrekSlot.trek_id == Booking.trek_id) & (TrekSlot.slot_name == Booking.slot))
+        .filter(
+            Booking.user_id == comid,
+            TrekSlot.status == "Completed"
+        )
+        .all()
+    )
+
+    return render_template("user_comp.html", this_user=this_user, completedbookings=completedbookings)
 
 
 @app.route("/view_user_his/<string:trekid>")
@@ -670,6 +884,56 @@ def view_user_his(trekid):
 
     return render_template("user_view_history.html", completed_slots=completed_slots, this_user=this_user, all_trek=all_trek, com=com, det=det)
 
+@app.route("/api/user_completed/<int:user_id>")
+@login_required
+def api_user_completed(user_id):
+    completedbookings = (
+        db.session.query(Booking, Trek, TrekSlot)
+        .join(Trek, Booking.trek_id == Trek.trek_id)
+        .join(TrekSlot, (TrekSlot.trek_id == Booking.trek_id) & (TrekSlot.slot_name == Booking.slot))
+        .filter(Booking.user_id == user_id, TrekSlot.status == "Completed")
+        .all()
+    )
+    result = [
+        {
+            "booking": {"booking_date": str(booking.booking_date)},
+            "trek": {"trek_id": trek.trek_id, "Trek_name": trek.Trek_name, "location": trek.location},
+            "slot": {"start_date": str(slot.start_date), "end_date": str(slot.end_date), "status": slot.status}
+        }
+        for booking, trek, slot in completedbookings
+    ]
+    return jsonify(result)
+
+@app.route("/api/user_approved_treks/<string:uid>")
+@login_required
+def api_approved_treks(uid):
+    db.session.expire_all()
+
+    paid_book = Booking.query.filter_by(Payment_status="paid", user_id=uid).all()
+    trek_data = []
+
+    for book in paid_book:
+        trek = Trek.query.filter_by(trek_id=book.trek_id).first()
+        staff = Staff.query.filter_by(id=trek.assigned_staff).first() if trek else None
+
+        trek_data.append({
+            "trek": {
+                "trek_id": trek.trek_id,
+                "Trek_name": trek.Trek_name,
+                "start_date": trek.start_date.strftime('%Y-%m-%d') if trek.start_date else None,
+                "end_date": trek.end_date.strftime('%Y-%m-%d') if trek.end_date else None,
+            } if trek else None,
+            "bookings": {
+                "slot": book.slot
+            },
+            "staff": {
+                "username": staff.username,
+                "phone": staff.phone
+            } if staff else None
+        })
+
+    return jsonify(trek_data)
+
 @app.route("/debug_completed/<string:trekid>")
 def debug_completed(trekid):
     slots = TrekSlot.query.filter(TrekSlot.trek_id == trekid).all()
@@ -695,7 +959,7 @@ def fix_slot_status():
 @app.route("/debug_user")
 def debug_user():
     users = User.query.all()
-    return {"users": [{"id": u.id, "type": u.type} for u in users]}
+    return {"users": [{"id": u.id, "role": u.role} for u in users]}
 
 from urllib.parse import unquote
 
@@ -731,7 +995,7 @@ def debug_availability(staff_id):
                 "slot_name": a.slot_name,
                 "slot_name_repr": repr(a.slot_name),
                 "is_available": a.is_available,
-                "is_available_type": str(type(a.is_available)),
+                "is_available_type": str(role(a.is_available)),
                 "is_available_repr": repr(a.is_available)
             }
             for a in records
@@ -780,14 +1044,25 @@ def trek_participants(trek_id):
 
 @app.route("/book_trek_action", methods=["POST"])
 def book_trek_action():
-    user_id      = request.form.get("user_id")
-    trek_id      = request.form.get("trek_id")
-    booking_date = request.form.get("booking_date")
-    slot         = request.form.get("slot")
+    data = request.get_json()
+    user_id      = data.get("user_id")
+    trek_id      = data.get("trek_id")
+    booking_date = data.get("booking_date")
+    slot         = data.get("slot")
 
     trek_slot = TrekSlot.query.filter_by(trek_id=trek_id, slot_name=slot).first()
     if trek_slot is None:
-        return "Slot not found", 404
+        return jsonify({"error":"Slot not found"}), 404
+
+    existing_booking = Booking.query.filter_by(
+        user_id=user_id,
+        trek_id=trek_id,
+        slot=slot,
+        is_visible=True
+    ).first()
+
+    if existing_booking:
+        return jsonify({"error": "already_booked", "trek_id": trek_id, "slot": slot})
 
     current_count = Booking.query.filter_by(
         trek_id=trek_id,
@@ -796,7 +1071,7 @@ def book_trek_action():
     ).count()
 
     if current_count >= trek_slot.max_participants:
-        return render_template("booking_full.html", trek_id=trek_id, slot=slot)
+        return jsonify({"error": "booking_full", "trek_id": trek_id, "slot": slot})
 
     new_booking = Booking(
         user_id        = user_id,
@@ -811,9 +1086,16 @@ def book_trek_action():
     db.session.add(new_booking)
     db.session.commit()
 
-    return render_template("user_payment.html", user_id=user_id)
+    return jsonify({"message": "success", "user_id": user_id})
 
 @app.route("/detail_trek/<tid>")
 def detail_trek(tid):
-    detail=Details.query.filter_by(trek_id=tid).first()
+    cache_key = f'trek:{tid}'
+    cached = get_cached(cache_key)
+    if cached:
+        detail = cached
+    else:
+        d = Details.query.filter_by(trek_id=tid).first()
+        detail = {'trek_id': d.trek_id, 'details': d.details} if d else None
+        set_cached(cache_key, detail, ttl_seconds=300)
     return render_template("admin_trek_details.html", detail=detail)

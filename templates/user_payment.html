@@ -8,14 +8,12 @@
 </head>
 <body>
     <div id="main">
-        <div id="canvas">
+        
             
                 <nav class="navbar navbar-expand-lg bg-body-tertiary">
                     <div class="container-fluid">
                         <a class="navbar-brand" href="#">Welcome to the Trek</a>
-                            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-                                <span class="navbar-toggler-icon"></span>
-                            </button>
+
 
                         <div class="d-flex align-items-center gap-3">                                
                             <a href="/user_dash?id={{ user_id }}" class="nav-link p-0">
@@ -30,6 +28,9 @@
                     
                     
                 </nav>
+
+            <div id="canvas">
+
                 <div class="page-container">
                     <h1>Once payment is done on the given phone number, you'll receive your bill on the beginning of the Trek Day</h1>
                     <h1>Rs 10,000 for the Trek</h1>
@@ -38,7 +39,8 @@
                     <p>Once the payment is received your treks will be shown Approved Treks if not shown in 48 hrs please contact the team through mail helpdesk@trekkers.com</p>
 
                     <br>
-                    <a href="/user_dash?id={{ user_id }}" style="margin-left: 20px; display: inline-block;" class="btn btn-primary">Paid</a>
+                    <a href="#" id="paidBtn" style="margin-left: 20px; display: inline-block;" class="btn btn-primary">Paid</a>
+
 
                     
                     
@@ -50,3 +52,34 @@
     </div>
 </body>
 </html>
+
+<script>
+document.getElementById('paidBtn').addEventListener('click', function (e) {
+    e.preventDefault();
+
+    fetch('/book_trek_action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            trek_id: "{{ trek_id }}",
+            user_id: "{{ user_id }}",
+            slot: "{{ slot }}",
+            booking_date: "{{ booking_date }}"
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.error) {
+            alert(data.error === "already_booked" ? "You've already booked this slot."
+                : data.error === "booking_full" ? "This slot is now full."
+                : "Something went wrong.");
+            return;
+        }
+        window.location.href = `/user_dash?id={{ user_id }}`;
+    })
+    .catch(err => {
+        console.log(err);
+        alert("Booking failed, please try again.");
+    });
+});
+</script>
