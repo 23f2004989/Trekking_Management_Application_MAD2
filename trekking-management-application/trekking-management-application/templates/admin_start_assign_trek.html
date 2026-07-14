@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Login Form</title>
+    <link rel="stylesheet" href="../static/borderline.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+
+</head>
+<body>
+    <div id="main">
+
+                <nav class="navbar navbar-expand-lg bg-body-tertiary">
+                    <div class="container-fluid">
+                        <a class="navbar-brand" href="#">Welcome to the Trek</a>
+                            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+                                <span class="navbar-toggler-icon"></span>
+                            </button>
+                            
+                                
+                                <a class="nav-link" href="/admin_dash_tnt"><button type="button" class="btn btn-primary">Back to dashboard</button></a>
+                                
+                    </div>
+                            
+                
+                    
+                    
+                </nav>
+
+        <div id="canvas">
+            
+
+                <div class="page-container">
+                    
+                    <div class="table_of_treks">
+                        <table class="table table-bordered">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Trek Id</th>
+                                    <th scope="col">Trek Name</th>
+                                    <th scope="col">Location</th>
+                                    <th scope="col">Difficulty</th>
+                                    <th scope="col">Slot</th>
+                                    <th scope="col">Start date</th>
+                                    <th scope="col">End date</th>
+                                    <th scope="col">Assigned Staff</th>
+                                    <th scope="col">Staff Update</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ts in all_trekslot %}
+                            <tr>
+                                <th scope="row">{{ ts.trek_id }}</th>
+                                <td><a href="/trek_participants/{{ ts.trek_id }}?slot={{ ts.slot_name }}">{{ ts.trek.Trek_name }}</a></td>
+                                <td>{{ ts.trek.location }}</td>
+                                
+                                <td>{{ ts.trek.difficulty }}</td>
+                                
+                                
+                                <td>{{ ts.slot_name }}</td>
+                                <td>{{ ts.start_date }}</td>
+                                <td>{{ ts.end_date }}</td>
+                                <td>
+                                    {% if ts.assigned_staff %}
+                                        {% for staff_id in ts.assigned_staff.split(',') %}
+                                            {% set stf = all_staff | selectattr('id','equalto',staff_id.strip()) | first %}
+                                            {{ stf.username if stf else staff_id }}
+                                        {% endfor %}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <!-- ← color coded badge -->
+                                    {% if ts.status == "Started" %}
+                                        Started
+                                    {% endif %}
+                                </td>
+                                
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="11" class="text-center text-muted py-4">No treks available for booking.</td>
+                            </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    
+                    
+                    
+                    
+                </div>
+                
+        </div>
+            
+        
+    </div>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Login Form</title>
+    <link rel="stylesheet" href="../static/borderline.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+
+</head>
+<body>
+    <div id="main">
+        <div id="canvas">
+            <div id="formbody_trek_history">
+                 
+                    
+                        <div class="d-flex justify-content-between align-items-center my-3 pe-3">
+    
+                            <!-- Left side: The Heading -->
+                            <h3 class="m-0 font-weight-bold">Trek History</h3>
+                            
+                            <!-- Right side: Button container with gap/spacing -->
+                            <div class="d-flex align-items-center gap-3">
+                                
+                                <a href="/admin_dash_tnt" class="nav-link p-0">
+                                    <button type="button" class="btn btn-primary">Go to Dashboard</button>
+                                </a>
+                            </div>
+
+                        </div>
+                
+                        
+                        
+                    
+                        
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <!-- Exactly 8 column headers -->
+                                        <th scope="col">Trek ID</th>
+                                        <th scope="col">Trek Name</th>
+                                        <th scope="col">Location</th>
+                                        <th scope="col">Duration</th>
+                                        <th scope="col">Start Date</th>
+                                        <th scope="col">End Date</th>
+                                        <th scope="col">Casuality/injury</th>
+                                        <th scope="col">Add</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for slot in completed_slots %}
+                                    
+                                    <tr>
+                                        <th scope="row">{{ slot.trek.trek_id }}</th>
+                                        <td><a href="/trek_participants/{{ slot.trek_id }}?slot={{ slot.slot_name }}">{{ slot.trek.Trek_name }}</a></td>       
+                                        <td>{{ slot.trek.location }}</td>
+                                        <td>{{ slot.trek.duration }}</td>
+                                        <td>{{ slot.start_date }}</td>
+                                        <td>{{ slot.end_date }}</td>
+                                        <td>
+                                            {% set matched = slot.trek.comcan | selectattr("start_date", "equalto", slot.start_date) | list %}
+                                            {% if matched %}
+                                                {% for c in matched %}
+                                                    <div>{{ c.status }}</div>
+                                                {% endfor %}
+                                            {% else %}
+                                                <span class="text-muted">No record</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <form action="/add_comcan_details" method="POST" class="d-flex gap-1">
+                                                <input type="hidden" name="trek_id" value="{{ slot.trek_id }}">
+                                                <input type="hidden" name="ref_start_date" value="{{ slot.start_date }}">
+                                                <input type="text" name="details" class="form-control form-control-sm" placeholder="Add note..." required>
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">Add</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="8" class="text-center text-muted py-5">No completed treks yet.</td>
+                                    </tr>   
+                                    {% endfor %}                               
+                                </tbody>
+
+                            </table>
+                    
+            </div>            
+        </div>
+    </div>
+</body>
+</html>

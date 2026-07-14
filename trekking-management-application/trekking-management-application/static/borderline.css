@@ -1,0 +1,133 @@
+#main{
+    border: 2px solid white;
+    margin-top: 10px;
+}
+*{
+    margin: 0px;
+}
+#canvas{
+    width: 90%;
+    height: auto;
+    margin: auto;
+    border: 2px solid white;
+}
+#formbody_register{
+    width: 400px;
+    height: 650px;
+    margin: auto;
+    border: 2px solid black;
+    margin-top: 100px;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 300px;
+}
+#formbody_login{
+    width: 300px;
+    height: 350px;
+    margin: auto;
+    border: 2px solid black;
+    margin-top: 20px;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 20px;
+}
+#formbody_trek{
+    width: 1500px;
+    min-height: 540px;
+    height: auto;
+    margin: auto;
+    margin-top: 10px;
+    padding: 5px;
+    margin-bottom: 30px;
+    
+}
+#formbody_register_u{
+    width: 400px;
+    height: 500px;
+    margin: auto;
+    border: 2px solid black;
+    margin-top: 100px;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 300px;
+}
+#formbody_staff{
+    width: 300px;
+    height: 490px;
+    margin: auto;
+    border: 2px solid black;
+    margin-top: 20px;
+    border-radius: 5px;
+    padding: 9px;
+    margin-bottom: 20px;
+}
+#formbody_staff_update{
+    width: 300px;
+    height: 400px;
+    margin: auto;
+    border: 2px solid black;
+    margin-top: 30px;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 30px;
+}
+#formbody_create{
+    width: 300px;
+    height: 730px;
+    margin: auto;
+    border: 2px solid black;
+    margin-top: 70px;
+    border-radius: 5px;
+    padding: 5px;
+    margin-bottom: 300px;
+}
+#canvas_admin{
+    width: 80%;
+    min-height: 800px;
+    height: auto;
+    margin: auto;
+    border: 2px solid white;
+}
+
+#canvas_trek_admin{
+    width: 1300px;
+    min-height: 800px;
+    height: auto;
+    margin: auto;
+    border: 2px solid black;
+}
+#formbody_trek_history{
+    width: 1000px;
+    height: 540px;
+    margin: auto;
+    margin-top: 10px;
+    padding: 2px;
+    margin-bottom: 200px;
+}
+
+.table_of_treks_staff {
+    padding-left: 20px;
+    padding-right: 20px;
+}
+#buttona {
+  margin: 15px; /* pushes button away from the border */
+}
+
+.slot-btn:hover {
+    background: #f5f5f5;
+}
+.slot-btn {
+    padding: 12px 28px;
+    border-radius: 12px;
+    border: 1.5px solid #ccc;
+    background: white;
+    font-size: 14px;
+    font-weight: 400;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.slot-btn.active {
+    font-weight: 600 !important;
+    border: 2.5px solid #378ADD !important;
+    background: white !important;
+}
