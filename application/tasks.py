@@ -31,6 +31,7 @@ def send_daily_reminders():
         message = build_reminder_message(trek, slot)
         send_email_reminder(user.email, message)
 
+
 def build_reminder_message(trek, slot):
     return (f"Reminder: your trek '{trek.Trek_name}' at {trek.location} "
             f"starts tomorrow ({slot.start_date}) - slot: {slot.slot_name}. ")

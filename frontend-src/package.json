@@ -5,6 +5,7 @@
   "main": "vite.config.js",
   "dependencies": {
     "axios": "^1.18.1",
+    "bootstrap": "^5.3.8",
     "csstype": "^3.2.3",
     "detect-libc": "^2.1.2",
     "entities": "^7.0.1",

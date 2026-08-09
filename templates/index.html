@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Trekking Management Application</title>
+    <link rel="stylesheet" href="../static/borderline.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='frontend/main.css') }}">
+</head>
+<body>
+    <div id="app" data-page="{{ page }}" data-user-id="{{ user_id }}"></div>
+    <script type="module" src="{{ url_for('static', filename='frontend/main.js') }}"></script>
+</body>
+</html>

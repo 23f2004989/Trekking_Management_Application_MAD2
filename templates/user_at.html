@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='frontend/main.css') }}">
 </head>
 <body>
-    <div id="app" data-user-id="{{ this_user.id }}" data-page="dash"></div>
+    <div id="app" data-page="{{ page }}" data-user-id="{{ user_id }}"></div>
     <script type="module" src="{{ url_for('static', filename='frontend/main.js') }}"></script>
 </body>
 </html>

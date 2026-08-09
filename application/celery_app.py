@@ -7,6 +7,7 @@ def init_celery(app):
         result_backend=app.config['CELERY_RESULT_BACKEND']
     )
 
+
     class ContextTask(celery.Task):
         def __call__(self, *args, **kwargs):
             with app.app_context():

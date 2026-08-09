@@ -8,7 +8,7 @@
                 <button class="btn btn-outline-success" type="submit">Search</button>
             </form>
             <a href="/"><button type="button" class="btn btn-primary">Log out</button></a>
-            <a :href="`/update_user?id=${userId}`">
+            <a :href="`/update_user/${userId}`">
                 <button type="button" class="btn btn-primary">Profile</button>
             </a>
         </div>
