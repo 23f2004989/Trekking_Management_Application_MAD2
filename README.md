@@ -1,2 +1,1 @@
-# trekking-management-application
-Application development for MAD I project
+# Trekking_Management_Application
