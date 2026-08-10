@@ -1,54 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Login Form</title>
-    <link rel="stylesheet" href="../static/borderline.css">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-
+    <title>Register</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='frontend/main.css') }}">
 </head>
 <body>
-    <div id="main">
-        <div id="canvas">
-            <div id="formbody_create">
-                <h2>Create Trek</h2>
-                <form action="/create_trek" method="POST">
-                    
-                    <div class="mb-3">
-                        <label for="trek_id" class="form-label">Trek ID</label>
-                        <input type="text" class="form-control" id="trek_id" name="trek_id">
-                    </div>
-                    <div class="mb-3">
-                        <label for="name" class="form-label">Trek Name</label>
-                        <input type="text" class="form-control" id="name" name="name">
-                    </div>
-                    <div class="mb-3">
-                        <label for="dif" class="form-label">Difficulty</label>
-                        <input type="text" class="form-control" id="dif" name="dif">
-                    </div>
-                    <div class="mb-3">
-                        <label for="loc" class="form-label">Location</label>
-                        <input type="text" class="form-control" id="dif" name="loc">
-                    </div>
-                    <div class="mb-3">
-                        <label for="dur_trek" class="form-label">Duration</label>
-                        <input type="text" class="form-control" id="dur_trek" name="dur_trek">
-                    </div>
-                    <div class="mb-3">
-                        <label for="dtrek" class="form-label">Details</label>
-                        <input type="text" class="form-control" id="dtrek" name="dtrek">
-                    </div>
-                    <div class="mb-3">
-                        <label for="ea_trek" class="form-label">Extra Activities</label>
-                        <input type="text" class="form-control" id="ea_trek" name="ea_trek">
-                    </div><br>
-                                        
-                    <button type="submit" class="btn btn-primary">Create Trek</button><br>
-                </form>
-                
-    
-                
-            </div>            
-        </div>
-    </div>
+    <div id="app" data-page="create_trek" data-user-id="user_id"></div>
+    <script type="module" src="{{ url_for('static', filename='frontend/main.js') }}"></script>
 </body>
 </html>
